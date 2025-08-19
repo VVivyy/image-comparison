@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <style>
+        .comparison-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;  /* 最大宽度 */
+            background: #000;
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .image-wrapper {
+            position: relative;
+            width: 100%;
+            height: 0; 
+            padding-bottom: 56.25%;  /* 默认16:9比例，可根据图片的实际比例调整 */
+        }
+
+        .comparison-image {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+        }
+
+        .twenty-before {
+            clip: rect(0px, 50%, 100%, 0px);
+            z-index: 2;
+        }
+
+        .twenty-after {
+            clip: rect(0px, 100%, 100%, 50%);
+        }
+
+        .twenty-handle {
+            position: absolute;
+            left: 50%;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: white;
+            cursor: ew-resize;
+            z-index: 3;
+            transform: translateX(-50%);
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+        }
+
+        .twenty-handle::before {
+            content: "";
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.7);
+        }
+    </style>
+</head>
+<body>
+    <div class="comparison-container" id="comparison-container">
+        <div class="image-wrapper" id="image-wrapper">
+            <img class="comparison-image twenty-before" id="before-image" src="https://i-blog.csdnimg.cn/direct/e54f5424002a49e19e08be193e65de20.png" alt="原始图像">
+            <img class="comparison-image twenty-after" id="after-image" src="https://i-blog.csdnimg.cn/direct/97ff516e878944df929b0c4a5b7925d5.png" alt="处理后图像">
+            <div class="twenty-handle" id="handle"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const container = document.getElementById('image-wrapper');
+            const beforeImg = document.getElementById('before-image');
+            const afterImg = document.getElementById('after-image');
+            const handle = document.getElementById('handle');
+            
+            let isDragging = false;
+            let startX, startLeft;
+
+            // 图片加载后初始化组件
+            function initComponent() {
+                // 设置容器比例
+                setContainerAspectRatio(beforeImg);
+                setContainerAspectRatio(afterImg);
+                // 初始化滑块位置
+                initSlider();
+            }
+
+            // 根据图片宽高设置容器的比例
+            function setContainerAspectRatio(image) {
+                const imgWidth = image.naturalWidth;
+                const imgHeight = image.naturalHeight;
+                const aspectRatio = imgHeight / imgWidth;
+
+                // 设置容器的高度比例
+                container.style.paddingBottom = (aspectRatio * 100) + "%";
+            }
+
+            // 初始化滑块位置
+            function initSlider() {
+                const containerWidth = container.offsetWidth;
+                const position = containerWidth / 2;
+                updateClip(position);
+                handle.style.left = position + 'px';
+            }
+
+            // 更新图片裁剪区域
+            function updateClip(pos) {
+                const containerHeight = container.offsetHeight;
+                beforeImg.style.clip = `rect(0px, ${pos}px, ${containerHeight}px, 0px)`;
+                afterImg.style.clip = `rect(0px, ${container.offsetWidth}px, ${containerHeight}px, ${pos}px)`;
+            }
+
+            // 添加鼠标事件
+            handle.addEventListener('mousedown', startDrag);
+
+            // 添加触摸事件
+            handle.addEventListener('touchstart', startDrag);
+
+            // 容器点击事件
+            container.addEventListener('click', function(e) {
+                if (isDragging) return;
+
+                const rect = container.getBoundingClientRect();
+                const position = e.clientX - rect.left;
+                updateClip(position);
+                handle.style.left = position + 'px';
+            });
+
+            // 开始拖动
+            function startDrag(e) {
+                e.preventDefault();
+                isDragging = true;
+
+                const startX = e.clientX || e.touches[0].clientX;
+                const startLeft = parseFloat(handle.style.left);
+
+                function onDrag(e) {
+                    const currentX = e.clientX || e.touches[0].clientX;
+                    const rect = container.getBoundingClientRect();
+                    let newPosition = startLeft + (currentX - startX);
+
+                    // 限制位置在容器范围内
+                    newPosition = Math.max(0, Math.min(newPosition, container.offsetWidth));
+
+                    updateClip(newPosition);
+                    handle.style.left = newPosition + 'px';
+                }
+
+                function stopDrag() {
+                    document.removeEventListener('mousemove', onDrag);
+                    document.removeEventListener('mouseup', stopDrag);
+                    document.removeEventListener('touchmove', onDrag);
+                    document.removeEventListener('touchend', stopDrag);
+                    isDragging = false;
+                }
+
+                document.addEventListener('mousemove', onDrag);
+                document.addEventListener('mouseup', stopDrag);
+                document.addEventListener('touchmove', onDrag, { passive: false });
+                document.addEventListener('touchend', stopDrag);
+            }
+
+            // 窗口大小变化时重新计算
+            window.addEventListener('resize', function() {
+                initSlider();
+            });
+
+            // 图片加载后初始化
+            beforeImg.addEventListener('load', function() {
+                initComponent();
+            });
+
+            afterImg.addEventListener('load', function() {
+                initComponent();
+            });
+
+            // 如果图片已经加载完成
+            if (beforeImg.complete && afterImg.complete) {
+                initComponent();
+            }
+        });
+    </script>
+</body>
+</html>
+
